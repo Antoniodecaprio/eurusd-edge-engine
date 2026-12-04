@@ -1,0 +1,921 @@
+# State-Contingent Price Discovery Engine
+## Modeling & Research Reference
+
+**Repository:** Antoniodecaprio/eurusd-edge-engine  
+**Document role:** Primary research and modelling specification  
+**Status:** Research design; hypotheses require empirical testing  
+**Initial execution venue:** Headway MT5, with manual approval and an eventual automated mode  
+**Initial data budget:** Free-first; paid data only when a demonstrated research need justifies it
+
+---
+
+## 1. Purpose and research question
+
+The objective is to discover market conditions in which cross-market information, relative-value dislocations and liquidity dynamics combine to produce a measurable, repeatable and executable EUR/USD opportunity.
+
+The system should answer four questions for every candidate opportunity:
+
+1. **Mechanism:** Why might the opportunity exist?
+2. **Measurement:** What observable data would reveal it?
+3. **Inference:** What mathematical model estimates direction, magnitude, duration and uncertainty?
+4. **Execution:** Does it remain profitable after spread, commission, slippage, financing, latency and broker constraints?
+
+A statistical relationship is not automatically a trading edge. A directional forecast can be correct while the trade loses money after costs. Every research result must therefore be evaluated at the level of executable net returns.
+
+### Central hypothesis
+
+Temporary disagreement between related markets may contain predictive information, but its meaning depends on market state. A cross-rate dislocation may predict convergence under normal liquidity and instead signal stress, stale data or further repricing during a dislocated market.
+
+The engine should estimate these conditional relationships rather than apply one fixed rule to every market condition.
+
+### Scope boundary
+
+This project is distinct from a long-horizon macroeconomic forecasting application. Macro data is included as one information layer, but the core purpose is to discover and evaluate executable trading opportunities.
+
+---
+
+## 2. Market structure: FX is fragmented
+
+Spot foreign exchange is an over-the-counter market rather than one centralised exchange with a consolidated order book. Dealers and venues may show different quotes, internalise client flow and manage inventory privately. A retail broker's quote is therefore not a universal representation of the entire market.
+
+Implications:
+- Do not assume one feed is the true global EUR/USD price.
+- Do not treat broker tick volume as consolidated traded volume.
+- Do not interpret price differences between providers as arbitrage until timestamps, quote conventions, spreads and execution venues are reconciled.
+- Treat the broker's own bid/ask and actual fills as the final execution reference.
+- Use independent sources for research comparison, not as substitutes for broker execution data.
+
+Background: BIS analysis of the FX trade-execution landscape through the 2025 Triennial Survey:
+https://www.bis.org/publications/qr-202512/fx-trade-execution-landscape-through-prism-2025-bis-triennial-survey
+
+---
+
+## 3. Research domains
+
+| Domain | Main question | Potential contribution |
+|---|---|---|
+| FX microstructure | How do orders, liquidity and dealer behaviour affect prices? | Short-horizon market information |
+| Price discovery | Which related market incorporates information first? | Lead-lag hypotheses |
+| Relative value | Are related currency prices temporarily inconsistent? | Synthetic EUR/USD valuation |
+| Liquidity and market impact | What is the cost of trading now? | Trade filtering and execution risk |
+| Volatility | How much movement and uncertainty should be expected? | Timing, stops and sizing |
+| Macro-finance | How do relative economic and policy expectations change currency value? | Fundamental state variables |
+| Currency factors | Do carry, momentum, value and economic momentum explain returns? | Medium-horizon context |
+| Options | What future risks are being priced, and how asymmetric are they? | Implied volatility and skew |
+| Funding markets | Are dollar funding and FX swap conditions stressed? | Stress and liquidity context |
+| Statistical learning | Which conditional relationships survive out of sample? | Opportunity selection |
+
+These domains operate on different timescales. Do not force one model to explain tick-level repricing and multi-year macro trends.
+
+---
+
+## 4. Price discovery and order flow
+
+### 4.1 Order flow is not price movement
+
+A price rise does not reveal why it occurred. Possible causes include aggressive buying, withdrawal of offers, hedging, futures-led repricing, news or thin liquidity.
+
+Where genuine buyer- and seller-initiated trade volume is available:
+
+~~~text
+OF_t = V_buy,t - V_sell,t
+OFI_t = (V_buy,t - V_sell,t) / (V_buy,t + V_sell,t + epsilon)
+~~~
+
+A candidate predictive model is:
+
+~~~text
+r_(t,t+h) = alpha + beta * OFI_t + gamma' X_t + error_t
+~~~
+
+Controls in X should include recent returns, volatility, spread, session, event proximity and data-quality measures.
+
+**Data caveat:** retail MT5 tick volume is generally a count or proxy for quote activity on that feed. It is not consolidated institutional traded volume and should never be labelled as such. If genuine signed trade volume is unavailable, use a clearly named quote-activity or tick-imbalance proxy.
+
+Foundational reading:
+- Evans & Lyons, *Order Flow and Exchange Rate Dynamics*: https://www.journals.uchicago.edu/doi/full/10.1086/324391
+- Evans & Lyons, *Understanding Order Flow*: https://faculty.georgetown.edu/evansm1/wpapers_files/understandingv3.pdf
+
+### 4.2 Futures-to-spot lead-lag
+
+Euro FX futures traded on CME provide an exchange-traded comparison market. Test whether futures returns contain information about subsequent broker spot returns, and whether the relationship changes by session and regime.
+
+Baseline regression:
+
+~~~text
+r_spot,t = alpha
+         + sum(k=1..K) beta_k * r_futures,t-k
+         + sum(j=1..J) gamma_j * r_spot,t-j
+         + error_t
+~~~
+
+Reverse the dependent and explanatory markets to test the opposite direction. Use strictly synchronised timestamps and account for different trading hours, quote conventions and contract rolls.
+
+If spot and futures are cointegrated, estimate a vector error-correction model:
+
+~~~text
+Delta P_t = alpha * beta' * P_(t-1)
+          + sum Gamma_i * Delta P_(t-i)
+          + error_t
+~~~
+
+Potential diagnostics:
+- Hasbrouck information share.
+- Gonzalo-Granger component share.
+- Information leadership measures.
+- Rolling lead-lag coefficients by session and volatility state.
+
+Do not hard-code the claim that futures always lead. Price-discovery leadership can vary by sample, instrument and market conditions.
+
+---
+
+## 5. Synthetic EUR/USD fair value
+
+This is the first recommended implementation experiment.
+
+### 5.1 Cross-rate identities
+
+The following identities reconstruct implied EUR/USD values:
+
+~~~text
+EURUSD_1 = EURJPY / USDJPY
+EURUSD_2 = EURGBP * GBPUSD
+EURUSD_3 = EURCHF / USDCHF
+~~~
+
+In log-price form:
+
+~~~text
+p1 = log(EURJPY) - log(USDJPY)
+p2 = log(EURGBP) + log(GBPUSD)
+p3 = log(EURCHF) - log(USDCHF)
+~~~
+
+Convert each implied log price back using S_i = exp(p_i).
+
+A robust consensus estimate can use a weighted median of the log prices. Weights should reflect quote freshness, spread, source quality and empirical reliability. A Huber estimator is another candidate. Do not blindly average stale or wide quotes.
+
+### 5.2 Direct-versus-synthetic dislocation
+
+~~~text
+D_t = log(S_direct,t) - log(S_synthetic,t)
+~~~
+
+Standardise using a robust rolling scale:
+
+~~~text
+Z_t = (D_t - rolling_median(D))
+      / (1.4826 * rolling_MAD(D))
+~~~
+
+The robust scale reduces sensitivity to extreme observations. Window lengths and thresholds must be selected only within training data and tested out of sample.
+
+### 5.3 Executable bid/ask bounds
+
+Mid-price parity is insufficient. For EURJPY divided by USDJPY:
+
+~~~text
+SyntheticBid = EURJPY_bid / USDJPY_ask
+SyntheticAsk = EURJPY_ask / USDJPY_bid
+~~~
+
+For EURGBP multiplied by GBPUSD:
+
+~~~text
+SyntheticBid = EURGBP_bid * GBPUSD_bid
+SyntheticAsk = EURGBP_ask * GBPUSD_ask
+~~~
+
+For EURCHF divided by USDCHF:
+
+~~~text
+SyntheticBid = EURCHF_bid / USDCHF_ask
+SyntheticAsk = EURCHF_ask / USDCHF_bid
+~~~
+
+These formulas use the executable side of each quote. A theoretical multi-leg arbitrage exists only if the direct executable quote crosses the synthetic executable band by enough to cover all leg costs, latency and execution risk.
+
+### 5.4 Cross-rate disagreement
+
+Let p_i be the implied log prices and p_bar their mean:
+
+~~~text
+Dispersion_t = sqrt(mean((p_i - p_bar)^2))
+~~~
+
+Test whether high dispersion is associated with:
+- Higher subsequent realised volatility.
+- Wider spreads or poorer liquidity.
+- Higher probability of feed-quality problems.
+- Greater chance of repricing.
+- Lower reliability of the synthetic consensus.
+
+High dispersion may be a reason to avoid trading, not an invitation to trade.
+
+### 5.5 Two separate hypotheses
+
+**A. Executable multi-leg dislocation:** Can all legs be executed at prices that leave positive net proceeds?
+
+**B. Single-instrument convergence:** Does direct EUR/USD tend to converge toward synthetic consensus, and can the effect be traded using only the broker's EUR/USD instrument?
+
+The second is more practical for a retail execution setup, but it still requires proof. It is not risk-free arbitrage.
+
+References:
+- Ito et al., research on execution risk and FX arbitrage opportunities: https://www.nber.org/papers/w26706
+- Ranaldo & Santucci de Magistris, *Liquidity in the Global Currency Market*: https://doi.org/10.1016/j.jfineco.2022.09.004
+
+---
+
+## 6. Liquidity and market impact
+
+### 6.1 Spread
+
+~~~text
+mid_t = (ask_t + bid_t) / 2
+relative_spread_t = (ask_t - bid_t) / mid_t
+cost_ratio_t = spread_t / expected_price_range_t
+~~~
+
+Track current spread, rolling median and percentile, spread expansion rate, spread relative to realised volatility, and spread by session and event proximity.
+
+### 6.2 Illiquidity proxy
+
+A simplified Amihud-style proxy is:
+
+~~~text
+illiquidity_proxy = realised_abs_return / (volume_proxy + epsilon)
+~~~
+
+For retail feeds, volume must be explicitly labelled as a proxy. Do not present this as the institutional Amihud measure unless suitable transaction volume is available.
+
+### 6.3 Price impact
+
+Where signed flow is measurable:
+
+~~~text
+DeltaPrice_t = lambda * OrderFlow_t + error_t
+~~~
+
+A larger lambda indicates greater price sensitivity to flow. Estimate it on rolling windows and test whether it changes across liquidity regimes.
+
+### 6.4 Liquidity-state output
+
+The liquidity model should classify conditions such as:
+- Normal.
+- Thin.
+- Deteriorating.
+- Dislocated.
+- Unreliable data.
+
+Inputs may include spread percentile, quote age, update frequency, realised volatility, price-impact proxy and cross-rate dispersion.
+
+---
+
+## 7. Volatility modelling
+
+Volatility forecasts support opportunity timing, stop placement, risk sizing and trade rejection. They are not directional forecasts by themselves.
+
+### 7.1 Range-based estimators
+
+Parkinson:
+
+~~~text
+sigma2_P = (1 / (4*n*log(2))) * sum(log(H_i/L_i)^2)
+~~~
+
+Garman-Klass:
+
+~~~text
+sigma2_GK = mean[
+  0.5*log(H/L)^2 - (2*log(2)-1)*log(C/O)^2
+]
+~~~
+
+Yang-Zhang combines overnight, open-to-close and Rogers-Satchell components and is useful when opening gaps matter.
+
+### 7.2 Realised volatility and jumps
+
+~~~text
+RV_t = sum(i=1..M) r_(t,i)^2
+BV_t = (pi/2) * sum(i=2..M) abs(r_i)*abs(r_(i-1))
+JV_t = max(RV_t - BV_t, 0)
+~~~
+
+Realised variance measures total variation; bipower variation estimates the continuous component under suitable assumptions; their difference is a jump-variation proxy.
+
+### 7.3 HAR-RV
+
+~~~text
+RV_(t+1) = beta0
+         + beta1 * RV_daily
+         + beta2 * RV_weekly
+         + beta3 * RV_monthly
+         + error
+~~~
+
+Compare HAR-RV with GARCH, EGARCH, GJR-GARCH, EWMA, historical volatility and HAR-RV with jump terms. Use consistent forecast horizons and strictly out-of-sample evaluation.
+
+### 7.4 Regime switching and stochastic volatility
+
+A hidden-state model can estimate probabilities of latent states such as:
+1. Low-volatility consolidation.
+2. Normal directional activity.
+3. Volatility expansion.
+4. Stress or dislocation.
+
+The model should output state probabilities, not pretend that the latent state is observed with certainty:
+
+~~~text
+P(state_t = j | observations_1:t)
+~~~
+
+A strategy's expected performance should be measured separately in each state.
+
+---
+
+## 8. Event clustering and Hawkes processes
+
+Hawkes processes model self-exciting event intensity. A simple univariate form is:
+
+~~~text
+lambda(t) = mu + sum(t_i < t) alpha * exp(-beta*(t-t_i))
+~~~
+
+A multivariate model can test whether activity in one instrument, such as EUR futures, excites subsequent event intensity in another, such as spot EUR/USD.
+
+This is a later-stage research direction requiring high-quality event timestamps. It should not be implemented on coarse hourly candles and described as microstructure analysis.
+
+---
+
+## 9. Options-implied information
+
+FX options prices contain forward-looking, risk-adjusted information about uncertainty and asymmetry.
+
+Candidate features:
+- 1-week, 1-month, 3-month, 6-month and 1-year ATM implied volatility.
+- Volatility term structure.
+- 25-delta risk reversal.
+- 25-delta butterfly.
+- Volatility smile and surface.
+- Risk-neutral density, where a sufficiently complete and arbitrage-consistent surface exists.
+
+Common convention:
+
+~~~text
+RR_25 = IV_25delta_call - IV_25delta_put
+BF_25 = (IV_call + IV_put)/2 - IV_ATM
+~~~
+
+Conventions must be checked against the provider's currency and option orientation.
+
+A risk-neutral density can theoretically be obtained from option prices:
+
+~~~text
+f_Q(K,T) = exp(r*T) * second_derivative(C(K,T), K)
+~~~
+
+This is a risk-neutral, not real-world, probability distribution. Risk premia are embedded in option prices.
+
+Potential source: CME CVOL methodology:
+https://www.cmegroup.com/market-data/cme-group-benchmark-administration/cme-group-volatility-indexes-faq.html
+
+Options data is a later addition; do not buy a subscription before demonstrating how it would improve a specific test.
+
+---
+
+## 10. Macro fundamentals and monetary expectations
+
+The relevant macro question is not whether the US economy is good or the euro area is bad in isolation. It is how relative expectations change.
+
+### 10.1 Yield differentials
+
+~~~text
+yield_diff_t(maturity) = US_yield_t(maturity) - EZ_yield_t(maturity)
+~~~
+
+Track several maturities, especially short and intermediate maturities relevant to monetary-policy expectations. The 2-year differential is a useful candidate, but no maturity should be treated as universally sufficient.
+
+For the euro area, ECB estimated yield curves provide spot and forward curves. For US data, FRED and ALFRED provide economic and rate series, including historical vintages.
+
+Sources:
+- ECB Data Portal: https://data.ecb.europa.eu/
+- FRED API: https://fred.stlouisfed.org/docs/api/fred/
+- ALFRED: https://alfred.stlouisfed.org/
+
+### 10.2 Economic surprises
+
+For each release:
+
+~~~text
+surprise_i = actual_i - consensus_i
+standardised_surprise_i = surprise_i / historical_surprise_std_i
+~~~
+
+Construct separate US and euro-area surprise factors, with signs adjusted so that the interpretation is economically coherent:
+
+~~~text
+relative_surprise = US_surprise_factor - EZ_surprise_factor
+~~~
+
+Potential releases:
+- CPI and core inflation.
+- PCE inflation.
+- Employment and wages.
+- Unemployment.
+- PMI and business surveys.
+- Retail sales.
+- GDP and industrial production.
+- Central-bank decisions and communication.
+
+### 10.3 Point-in-time macro data
+
+Every observation must include:
+- Reference period.
+- First publication timestamp.
+- Original reported value.
+- Consensus expectation, if available.
+- Revision timestamp.
+- Revised value.
+- Source and ingestion timestamp.
+
+Backtests must use only values available at the simulated decision time. Revised historical values must not be silently substituted for the original release. This is a key protection against look-ahead bias.
+
+### 10.4 Conditional macro effects
+
+A surprise's effect may depend on global financial conditions:
+
+~~~text
+return = beta0
+       + beta1 * macro_surprise
+       + beta2 * global_state
+       + beta3 * macro_surprise * global_state
+       + error
+~~~
+
+Potential state variables include VIX, Treasury volatility, credit spreads, funding stress and currency volatility.
+
+---
+
+## 11. Currency factors and funding markets
+
+### 11.1 Carry
+
+A simplified carry return includes the interest differential and exchange-rate change. Carry strategies can suffer sharp losses during funding stress and crowded-position unwinds.
+
+Reference: Brunnermeier, Nagel & Pedersen, *Carry Trades and Currency Crashes*:
+https://www.nber.org/papers/w14473
+
+### 11.2 Momentum
+
+~~~text
+MOM_(t,k) = log(S_t / S_(t-k))
+~~~
+
+Test several horizons and separate time-series momentum from cross-sectional currency momentum.
+
+### 11.3 Value
+
+Potential slow-moving anchors include purchasing-power parity and real effective exchange rates. Value should be treated as context, not a short-term entry trigger.
+
+### 11.4 Dollar factor and economic momentum
+
+Estimate common dollar exposure across a basket of currency returns, respecting quote conventions. Also test relative growth and inflation momentum.
+
+Reference: *Economic Momentum and Currency Returns*:
+https://doi.org/10.1016/j.jfineco.2019.09.002
+
+### 11.5 Covered interest parity and funding
+
+A simplified covered-interest-parity relation is:
+
+~~~text
+F = S * (1 + i_domestic*T) / (1 + i_foreign*T)
+~~~
+
+Observed deviations can reflect funding constraints, credit risk, balance-sheet costs, transaction costs and demand for dollar funding. Cross-currency basis and FX swap liquidity are potential stress indicators, but institutional data may be costly or inaccessible.
+
+BIS background:
+https://www.bis.org/publ/qtrpdf/r_qt1609e.htm
+
+---
+
+## 12. Positioning and CFTC data
+
+CFTC Commitments of Traders reports provide weekly futures positioning. They are delayed and should be used for medium-horizon context, not intraday order flow.
+
+For a trader category:
+
+~~~text
+net_position = long - short
+net_position_ratio = (long - short) / open_interest
+position_change = net_position_t - net_position_(t-1)
+~~~
+
+Candidate analyses:
+- Rolling percentile of net positioning.
+- Positioning acceleration.
+- Crowding and subsequent volatility.
+- Position unwind combined with price reversal.
+- Conditional behaviour during funding stress.
+
+Official source:
+https://www.cftc.gov/MarketReports/CommitmentsofTraders/index.htm
+
+---
+
+## 13. Event-response research
+
+A calendar is not an event model. Each release should record scheduled time, previous value, consensus, actual first release, surprise, revisions, pre-event price, post-event prices, spread and volatility.
+
+For an event at time t:
+
+~~~text
+R(tau) = log(S_(t+tau) / S_(t-))
+~~~
+
+Study fixed horizons such as 1, 5, 15, 30 and 60 minutes, 4 hours and 1 day.
+
+Separate immediate reaction, continuation, reversal, spread widening, volatility expansion and later repricing of expected policy rates.
+
+Do not hard-code rules such as "better US data means buy USD". The relevant information is the surprise relative to expectations and its interaction with the market state.
+
+---
+
+## 14. Model inventory
+
+Models should be selected by their specific purpose, not by popularity.
+
+| Model | Intended role |
+|---|---|
+| OLS, Ridge, Lasso | Transparent baselines and feature control |
+| Logistic regression | Baseline directional probability |
+| ARIMA | Linear time-series baseline |
+| VAR | Joint dynamics across instruments |
+| VECM | Long-run equilibrium and adjustment |
+| GARCH family | Conditional volatility |
+| HAR-RV | Multi-horizon realised volatility |
+| Markov switching / HMM | Latent market states |
+| State-space / Kalman filter | Dynamic relationships and fair value |
+| Hawkes process | Clustered event intensity |
+| Random Forest | Nonlinear baseline |
+| XGBoost / LightGBM / CatBoost | Tabular nonlinear interactions |
+| Quantile regression / quantile boosting | Conditional return and risk bands |
+| SVM | Smaller nonlinear classification problems |
+| TCN, LSTM, GRU, Transformer | Later-stage sequential modelling only when data volume justifies it |
+| Bayesian regression | Parameter uncertainty |
+| Bayesian online changepoint detection | Structural changes |
+| Contextual bandits | Constrained strategy selection after sufficient evidence |
+
+Deep learning is not automatically superior in noisy, limited or costly-to-trade markets. Begin with transparent baselines and require each complex model to demonstrate incremental out-of-sample value.
+
+---
+
+## 15. Opportunity evaluation
+
+The engine should estimate more than direction:
+- Probability of a profitable outcome.
+- Expected movement.
+- Expected holding time.
+- Probability of stop before target.
+- Expected adverse excursion.
+- Expected spread, commission and slippage.
+- Expected net return.
+- Uncertainty around each estimate.
+
+Simplified expectancy:
+
+~~~text
+EV = P(win)*average_win
+   - P(loss)*average_loss
+   - total_cost
+~~~
+
+A conditional forecast can be written as:
+
+~~~text
+E[R_(t+h) | X_t, market_state_t]
+~~~
+
+Use triple-barrier labels as a candidate trade-outcome target:
+1. Profit-taking boundary.
+2. Stop-loss boundary.
+3. Time-expiry boundary.
+
+Position sizing must be risk-based and constrained by actual broker contract specifications:
+
+~~~text
+lots = (equity * risk_fraction)
+       / (stop_distance * pip_value_per_lot)
+~~~
+
+The executor must reject orders that violate maximum risk, margin, exposure, minimum-volume or data-quality constraints.
+
+---
+
+## 16. Validation and protection against false discoveries
+
+Testing many strategies creates selection bias. The best historical result may be the best by chance.
+
+Every candidate must pass:
+- Chronological training and validation.
+- Walk-forward testing.
+- Purging of overlapping labels.
+- Embargo where required.
+- Untouched final holdout.
+- Probability of Backtest Overfitting analysis where applicable.
+- Deflated Sharpe Ratio.
+- Block bootstrap or other dependence-aware uncertainty estimates.
+- Transaction-cost stress tests.
+- Parameter stability tests.
+- Regime-specific failure analysis.
+- Paper trading and execution comparison.
+
+Track net expectancy, profit factor, Sharpe and Sortino ratios, maximum drawdown, Calmar ratio, win rate and average win/loss, Brier score and calibration, turnover, tail loss and execution shortfall.
+
+A high win rate does not prove profitability. A positive backtest does not prove live profitability.
+
+Key references:
+- Bailey et al., *The Probability of Backtest Overfitting*: https://escholarship.org/uc/item/4w1110bb
+- Bailey & López de Prado, *The Deflated Sharpe Ratio*: https://doi.org/10.2139/ssrn.2460551
+
+---
+
+## 17. Data procurement and source hierarchy
+
+### Free-first foundation
+
+| Source | Use | Limitation |
+|---|---|---|
+| Headway MT5 | Broker-specific quotes, spreads and fills | Broker-specific OTC feed |
+| Dukascopy | Historical FX ticks and candles | Not Headway executable history |
+| Twelve Data | Supplemental FX/cross-pair feed | Provider-specific limits and quote construction |
+| FRED / ALFRED | US macro and rate data with vintages | Consensus data may be separate |
+| ECB Data Portal | Euro-area data and yield curves | Publication frequency varies |
+| Eurostat | HICP and economic statistics | Release/revision timing matters |
+| CFTC | Futures positioning | Weekly and delayed |
+| CME | Euro futures and options | Historical tick/depth access may be paid |
+
+Useful links:
+- Dukascopy historical data tooling: https://www.dukascopy-node.app/
+- MT5 Python integration: https://www.mql5.com/en/docs/python_metatrader5
+- Twelve Data: https://twelvedata.com/
+- CME market data: https://www.cmegroup.com/market-data.html
+
+### Later institutional sources
+
+Investigate only if a specific hypothesis requires them:
+- CME historical tick and market-depth data.
+- EBS interdealer spot data.
+- Bloomberg or LSEG FX options and market data.
+- CLS settlement/flow information.
+- Institutional execution and liquidity data.
+
+Do not purchase expensive feeds merely for their prestige.
+
+### Canonical quote record
+
+Every market observation should retain at least:
+
+~~~text
+instrument
+source
+bid
+ask
+mid
+timestamp_utc
+received_timestamp_utc
+quote_age_ms
+spread
+data_quality
+~~~
+
+Store source identifiers and raw observations. Never overwrite raw data with cleaned data.
+
+---
+
+## 18. Proposed system architecture
+
+~~~text
+eurusd-edge-engine/
+├── main.py
+├── data.py
+├── model.py
+├── requirements.txt
+├── runtime.txt
+├── config/
+│   ├── settings.py
+│   ├── instruments.py
+│   └── risk_limits.py
+├── data/
+│   ├── feeds/
+│   │   ├── mt5_feed.py
+│   │   ├── dukascopy_feed.py
+│   │   ├── twelve_data_feed.py
+│   │   └── cme_feed.py
+│   ├── fundamentals/
+│   │   ├── fred.py
+│   │   ├── ecb.py
+│   │   ├── eurostat.py
+│   │   └── cot.py
+│   ├── validation.py
+│   ├── synchronisation.py
+│   └── storage.py
+├── features/
+│   ├── cross_rates.py
+│   ├── liquidity.py
+│   ├── order_flow.py
+│   ├── volatility.py
+│   ├── futures_lead_lag.py
+│   ├── options.py
+│   ├── positioning.py
+│   ├── macro_surprises.py
+│   └── market_regimes.py
+├── models/
+│   ├── garch_model.py
+│   ├── har_rv.py
+│   ├── vecm.py
+│   ├── regime_model.py
+│   ├── opportunity_model.py
+│   └── calibration.py
+├── discovery/
+│   ├── candidate_generator.py
+│   ├── hypothesis_tester.py
+│   ├── feature_interactions.py
+│   └── experiment_registry.py
+├── evaluation/
+│   ├── backtester.py
+│   ├── execution_simulator.py
+│   ├── walk_forward.py
+│   ├── pbo.py
+│   ├── deflated_sharpe.py
+│   └── performance.py
+├── execution/
+│   ├── mt5_executor.py
+│   ├── trade_manager.py
+│   ├── position_sizing.py
+│   └── safety_checks.py
+└── tests/
+    ├── test_data.py
+    ├── test_cross_rates.py
+    ├── test_models.py
+    └── test_execution.py
+~~~
+
+This is a target architecture, not an instruction to create empty modules immediately. Keep the existing root modules intact until their responsibilities are deliberately migrated and tested.
+
+### Model hierarchy
+1. **Data truth:** freshness, synchronisation, source agreement and executable quotes.
+2. **Market state:** volatility, liquidity, funding, session, event risk and positioning.
+3. **Specialist models:** relative value, price discovery, volatility and fundamentals.
+4. **Opportunity evaluator:** expected return, probability, duration, costs and adverse risk.
+5. **Capital allocator:** choose among validated opportunities and size risk.
+6. **Execution:** manual approval or automated MT5 execution with hard safety limits.
+
+---
+
+## 19. Experiment 001 — synthetic EUR/USD versus direct EUR/USD
+
+**Research question:** Does a discrepancy between direct EUR/USD and independently reconstructed cross-rate estimates predict subsequent EUR/USD returns after realistic trading costs?
+
+### Required instruments
+- EUR/USD
+- EUR/JPY
+- USD/JPY
+- EUR/GBP
+- GBP/USD
+- EUR/CHF
+- USD/CHF
+
+### Procedure
+1. Acquire historical bid/ask data for all instruments.
+2. Standardise timestamps and quote conventions.
+3. Synchronise observations without using future quotes.
+4. Record quote age, source and spread.
+5. Calculate each synthetic EUR/USD estimate.
+6. Calculate robust consensus and cross-rate dispersion.
+7. Calculate executable synthetic bid/ask bands.
+8. Measure direct-versus-synthetic dislocation.
+9. Test subsequent returns at 1, 5, 15, 30 and 60 minutes where data resolution supports those horizons.
+10. Measure convergence frequency, time-to-convergence and adverse excursion.
+11. Simulate Headway execution costs and fills.
+12. Compare London, New York, overlap and other sessions.
+13. Stratify by volatility and liquidity state.
+14. Run chronological walk-forward validation and an untouched final holdout.
+
+### Success criterion
+Positive net expectancy on genuinely unseen data, robust to higher transaction costs, stable across reasonable parameter choices and not concentrated in a narrow period.
+
+A statistically significant mid-price relationship that disappears after executable costs is a failed trading hypothesis.
+
+---
+
+## 20. Implementation phases
+
+### Phase 1 — Data foundation
+- Download historical EUR/USD ticks.
+- Obtain related currency-pair data.
+- Capture Headway MT5 quotes.
+- Standardise UTC timestamps.
+- Validate bid/ask and detect duplicates, gaps and stale observations.
+
+### Phase 2 — Synthetic fair-value engine
+- Implement the three cross-rate identities.
+- Calculate synthetic consensus and dispersion.
+- Add executable bid/ask boundaries.
+- Build tests for quote-side arithmetic and timestamp alignment.
+
+### Phase 3 — Market-state engine
+- Realised volatility and range estimators.
+- HAR-RV and GARCH comparisons.
+- Liquidity proxies.
+- Session and event flags.
+- Regime probabilities.
+
+### Phase 4 — Price-discovery research
+- Add EUR futures data if accessible.
+- Test futures-to-spot lead-lag.
+- Estimate rolling relationships by session and regime.
+
+### Phase 5 — Fundamentals and positioning
+- US/EZ rate differentials.
+- Point-in-time macro surprises.
+- COT positioning.
+- Inflation and growth momentum.
+- Funding and liquidity proxies.
+
+### Phase 6 — Opportunity discovery
+- Generate candidate rules and interactions.
+- Establish transparent baselines.
+- Run purged walk-forward tests.
+- Include transaction costs.
+- Record every experiment.
+
+### Phase 7 — Paper trading and execution
+- Connect to Headway MT5.
+- Start with manual approval.
+- Compare intended and actual execution.
+- Enable automation only after independent validation and risk-control testing.
+
+---
+
+## 21. Explicit non-goals and safeguards
+
+Do not:
+- Build another RSI/MACD-only strategy.
+- Treat retail tick volume as institutional order flow.
+- Treat cross-provider price differences as arbitrage without synchronisation and executable quotes.
+- Start with deep learning before data quality and baselines are established.
+- Buy institutional data before identifying a specific information gap.
+- Allow an adaptive model to allocate capital based on a short backtest.
+- Enable live trading because of one positive backtest.
+- Replace missing data with fabricated zeros or proxy values without explicit labels.
+- Mix macro forecast horizons with tick-level trading signals without a defined model boundary.
+
+The engine must support **no trade** as a valid and often preferred decision.
+
+---
+
+## 22. Core reading and reference links
+
+These references provide the conceptual foundation. Verify exact paper metadata and access before citing them in external publications.
+
+### Market microstructure and price discovery
+- Evans & Lyons, *Order Flow and Exchange Rate Dynamics*: https://www.journals.uchicago.edu/doi/full/10.1086/324391
+- Evans & Lyons, *Understanding Order Flow*: https://faculty.georgetown.edu/evansm1/wpapers_files/understandingv3.pdf
+- BIS, FX execution landscape through the 2025 Triennial Survey: https://www.bis.org/publications/qr-202512/fx-trade-execution-landscape-through-prism-2025-bis-triennial-survey
+
+### Liquidity and arbitrage
+- Ranaldo & Santucci de Magistris, *Liquidity in the Global Currency Market*: https://doi.org/10.1016/j.jfineco.2022.09.004
+- NBER research on FX arbitrage execution risk: https://www.nber.org/papers/w26706
+
+### Currency factors and funding
+- Brunnermeier, Nagel & Pedersen, *Carry Trades and Currency Crashes*: https://www.nber.org/papers/w14473
+- *Economic Momentum and Currency Returns*: https://doi.org/10.1016/j.jfineco.2019.09.002
+
+### Backtest validation
+- Bailey et al., *The Probability of Backtest Overfitting*: https://escholarship.org/uc/item/4w1110bb
+- Bailey & López de Prado, *The Deflated Sharpe Ratio*: https://doi.org/10.2139/ssrn.2460551
+
+### Data providers and standards
+- Dukascopy historical data tooling: https://www.dukascopy-node.app/
+- MetaTrader 5 Python integration: https://www.mql5.com/en/docs/python_metatrader5
+- FRED API: https://fred.stlouisfed.org/docs/api/fred/
+- ECB Data Portal: https://data.ecb.europa.eu/
+- CFTC COT: https://www.cftc.gov/MarketReports/CommitmentsofTraders/index.htm
+- CME market data: https://www.cmegroup.com/market-data.html
+
+---
+
+## 23. Research governance
+
+Every new model or strategy must have:
+- A written mechanism hypothesis.
+- A defined target and forecast horizon.
+- A documented data source and availability timestamp.
+- A baseline comparison.
+- A transaction-cost model.
+- A chronological validation plan.
+- An experiment ID and immutable result record.
+- A failure analysis.
+
+The project succeeds by finding a small number of robust, executable opportunities—not by accumulating indicators, models or positive backtests.
