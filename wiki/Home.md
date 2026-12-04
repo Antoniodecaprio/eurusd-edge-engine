@@ -5,6 +5,9 @@ This directory is the repository's modelling and research reference. It records 
 ## Core reference
 - [State-Contingent Price Discovery Engine — Modeling & Research Reference](Modeling-Research-Reference.md)
 
+## Engineering implementation strategy
+- [Engineering Implementation Strategy](Engineering-Implementation-Strategy.md) — detailed implementation approach for architecture, data operations, API contracts, validation, risk, execution, deployment, security, monitoring, opportunity evaluation and commercial readiness.
+
 ## Project objective
 Build an adaptive EUR/USD opportunity-discovery and execution system. It should identify measurable market conditions, estimate whether they create an executable opportunity after costs, validate results on unseen data, and only then make them available for manual or automated execution.
 
