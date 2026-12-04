@@ -906,7 +906,110 @@ These references provide the conceptual foundation. Verify exact paper metadata 
 
 ---
 
-## 23. Research governance
+## 23. Commercial model — how the project can make money
+
+The project has two possible sources of value:
+
+1. **Trading value:** identify and execute opportunities whose expected returns remain positive after realistic costs.
+2. **Product value:** turn validated market research and decision-support tools into a service other traders, developers or financial businesses are willing to pay for.
+
+These are separate routes. The system does not need to prove that it can trade profitably before every part of the software has product value, but no unvalidated signal should be marketed as a proven edge.
+
+### 23.1 Revenue routes
+
+| Route | What customers pay for | Evidence required before charging |
+|---|---|---|
+| Proprietary trading | Net returns from opportunities traded using the engine | Robust out-of-sample results, realistic execution tests, controlled drawdown and sustained paper-trading evidence |
+| Trader subscription | Market-state analysis, synthetic-value dislocations, probability estimates, trade scenarios and alerts | Reliable data, transparent methodology, historical performance records and useful day-to-day delivery |
+| API access | Structured fair-value, liquidity, volatility and opportunity data for other applications | Stable API, documented fields, uptime, latency and reproducible outputs |
+| Professional / team licence | Research dashboards, alerts, exports and workflow tools for trading teams | Product reliability, access controls, support and clear commercial terms |
+| White-label / data licensing | Selected analytics embedded in another platform under its brand | Clear data rights, documented model limitations, service-level expectations and licensing terms |
+
+A later product could combine a free basic market view with paid advanced analytics, alerts, API limits or team features. Pricing should be tested with real users rather than guessed in advance.
+
+### 23.2 What the product would actually sell
+
+The commercial product should sell decision-support information, not a promise that EUR/USD will move in a particular direction.
+
+Potential outputs include:
+- Direct-versus-synthetic EUR/USD dislocation, with source freshness and executable quote bounds.
+- Market-state classification: normal, thin, deteriorating, dislocated or unreliable.
+- Volatility and expected-range estimates over defined horizons.
+- Evidence that a related market is leading or lagging, where validated.
+- Event and macro context with publication timestamps.
+- Opportunity cards showing BUY, SELL or WAIT; entry zone, invalidation/stop, target, expiry, estimated costs, expected net value and uncertainty.
+- A record of prior calls, including losing calls, revisions and periods when the system correctly advised no trade.
+
+Each output must show its timestamp, forecast horizon, data quality and model version. A WAIT decision is a legitimate product result.
+
+### 23.3 Commercialisation sequence
+
+**Stage 1 — Build and validate**
+- Complete the core data and synthetic-value experiment.
+- Compare model outputs with simple baselines.
+- Run chronological walk-forward and untouched holdout tests.
+- Include spread, commission, slippage, financing and missed-fill assumptions.
+- Record every signal and every no-trade decision.
+
+**Stage 2 — Paper-trading proof**
+- Run the engine live without risking capital.
+- Compare intended entry/exit prices with actual Headway quotes and achievable fills.
+- Publish or retain a timestamped performance record.
+- Track net expectancy, drawdown, calibration, turnover, signal frequency and execution shortfall.
+
+**Stage 3 — Small external product test**
+- Give a small group of traders access to a read-only dashboard or alerts.
+- Measure whether the information improves their workflow and whether they return to use it.
+- Collect feedback on clarity, reliability and usefulness.
+- Test willingness to pay before building a large subscription platform.
+
+**Stage 4 — Paid release**
+- Introduce a limited subscription or API tier only when the service is stable and its limitations are clearly disclosed.
+- Keep performance reporting independently reproducible.
+- Monitor data-provider terms, privacy, security, support costs and service availability.
+
+**Stage 5 — Expand**
+- Add team licences or white-label distribution if actual demand supports them.
+- Consider additional currency pairs only after the EUR/USD workflow is reliable.
+- Reassess model performance continuously; retire features that stop adding value.
+
+### 23.4 What counts as proof of commercial value
+
+For a trading strategy, report at minimum:
+- Net expectancy per trade after all estimated costs.
+- Maximum drawdown and tail losses.
+- Profit factor and risk-adjusted returns.
+- Number of trades and sample period.
+- Performance by session and market regime.
+- Walk-forward and untouched holdout results.
+- Difference between simulated and observed execution.
+- Confidence intervals and periods of underperformance.
+
+For a software service, measure:
+- Active and returning users.
+- Alert delivery reliability and data freshness.
+- API uptime and latency.
+- User retention and conversion to paid plans.
+- Support and data costs per customer.
+- Renewal rate and customer feedback.
+
+Do not present a backtest, a short profitable period or a high directional accuracy score as proof of a commercially reliable trading edge.
+
+### 23.5 Important boundaries
+
+- Never sell guaranteed returns, risk-free arbitrage or certainty about future prices.
+- Do not hide losing signals, model changes or periods of poor performance.
+- Do not redistribute market data unless the relevant provider licence permits it.
+- Keep research outputs distinct from personalised financial advice.
+- Before offering paid signals, managed accounts, copy trading or execution services, check the regulatory requirements in every jurisdiction where the service will operate, including Uganda where applicable. Obtain qualified legal/regulatory advice rather than assuming a disclaimer removes obligations.
+- Keep customer funds and broker credentials outside the research engine; never require customers to hand over account passwords.
+- Do not enable live automated trading for customers until execution controls, security, monitoring and failure handling have been tested.
+
+**Commercial principle:** first build an engine that measures something useful; then prove that it is reliable; then find out who will pay for that usefulness. Trading profits are one possible outcome, not the only business model.
+
+---
+
+## 24. Research governance
 
 Every new model or strategy must have:
 - A written mechanism hypothesis.
