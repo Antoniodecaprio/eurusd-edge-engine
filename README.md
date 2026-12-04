@@ -5,6 +5,7 @@ Research-driven EUR/USD opportunity discovery and execution engine.
 ## Project references
 - [Research Wiki Home](wiki/Home.md)
 - [Modeling & Research Reference](wiki/Modeling-Research-Reference.md)
+- [Engineering Implementation Strategy](wiki/Engineering-Implementation-Strategy.md)
 
 The modeling reference defines the market mechanisms, mathematical methods, data sources, validation standards, proposed architecture and first research experiment. It is a research specification, not evidence of profitability.
 
