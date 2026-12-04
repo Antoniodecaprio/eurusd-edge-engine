@@ -640,56 +640,203 @@ Key references:
 
 ---
 
-## 17. Data procurement and source hierarchy
+## 17. Data procurement, provider coverage and source hierarchy
 
-### Free-first foundation
+The data strategy is **free-first, multi-source and rights-aware**. The objective is not to collect the largest possible number of feeds. It is to obtain enough reliable, timestamped and independently cross-checked observations to test each research hypothesis.
 
-| Source | Use | Limitation |
+Provider availability, plan limits, instrument coverage, historical depth and licensing terms change. Treat the provider descriptions below as an acquisition plan, not proof that every symbol or endpoint is currently available on a free tier. The data audit must verify actual responses before a provider is promoted to production.
+
+### 17.1 Core instrument universe
+
+The first synthetic EUR/USD experiment requires seven instruments:
+
+| Instrument | Role | Priority |
 |---|---|---|
-| Headway MT5 | Broker-specific quotes, spreads and fills | Broker-specific OTC feed |
-| Dukascopy | Historical FX ticks and candles | Not Headway executable history |
-| Twelve Data | Supplemental FX/cross-pair feed | Provider-specific limits and quote construction |
-| FRED / ALFRED | US macro and rate data with vintages | Consensus data may be separate |
-| ECB Data Portal | Euro-area data and yield curves | Publication frequency varies |
-| Eurostat | HICP and economic statistics | Release/revision timing matters |
-| CFTC | Futures positioning | Weekly and delayed |
-| CME | Euro futures and options | Historical tick/depth access may be paid |
+| EUR/USD | Direct market and execution reference | Essential |
+| EUR/JPY | Synthetic route 1 numerator | Essential |
+| USD/JPY | Synthetic route 1 denominator | Essential |
+| EUR/GBP | Synthetic route 2 first leg | Essential |
+| GBP/USD | Synthetic route 2 second leg | Essential |
+| EUR/CHF | Synthetic route 3 numerator | Essential |
+| USD/CHF | Synthetic route 3 denominator | Essential |
 
-Useful links:
-- Dukascopy historical data tooling: https://www.dukascopy-node.app/
-- MT5 Python integration: https://www.mql5.com/en/docs/python_metatrader5
-- Twelve Data: https://twelvedata.com/
+Supporting instruments should be added when a defined experiment needs them: GBP/JPY, AUD/USD, NZD/USD, USD/CAD, EUR futures, DXY and relevant rates. Do not make optional instruments hard dependencies of the core engine.
+
+### 17.2 Primary and supplementary providers
+
+| Provider / source | Data contribution | Cost and access position | Intended use and limitations |
+|---|---|---|---|
+| Headway MT5 | Broker-specific EUR/USD and available cross-pair ticks, bars, bid/ask and actual fills | Platform access subject to account, symbol and broker conditions | Final execution reference. Confirm which crosses are exposed and how much history is available. Terminal must be connected for live collection. |
+| Twelve Data | Forex reference symbols, historical/intraday endpoints and streaming options | Free Basic access is limited by current credits, endpoints and streaming entitlements; verify current plan limits | Main supplementary FX research feed. Do not assume free REST polling supports continuous collection of all seven instruments. |
+| Dukascopy | Historical FX tick data with bid/ask and derived candles for supported instruments | Historical downloads may be accessible without a conventional paid API subscription; access method, redistribution and commercial rights must be checked | High-priority historical microstructure source. Useful for spread-aware research, but not Headway execution history. Third-party downloaders are tools, not the data owner or a licence grant. |
+| OANDA | FX pricing API with bid/ask and streaming capabilities for supported instruments | Account, regional availability, API entitlement and usage conditions apply; verify before depending on it | Candidate independent intraday comparison feed. Test symbol coverage, stream limits and account eligibility. |
+| Yahoo Finance | Historical and some current market observations for supported symbols | Commonly accessible without a paid API plan, but unofficial access methods and terms require care | Optional research cross-check or fallback only. Not a guaranteed live feed; do not assume independent liquidity sourcing or redistribution rights. |
+| Alpha Vantage | FX conversion and forex time-series endpoints | Free limits apply; some intraday forex functionality is premium | Optional secondary source. Do not build a free intraday dependency around premium endpoints. |
+| ECB Data Portal | Euro reference rates, euro-area monetary/financial statistics, yield curves and macro series | Public data access; individual dataset conditions and update frequencies vary | Official euro-area reference and macro context. Reference rates are not executable intraday quotes. |
+| Deutsche Bundesbank | German rates and financial/economic time series | Public data/API access, subject to dataset metadata and terms | Candidate official source for German sovereign yields, including the short maturities needed for rate-differential research. Verify exact series definitions and coverage. |
+| US Treasury | Daily US Treasury par yield curve and related official rates | Public daily data | Official US yield input. Daily observations are macro context, not intraday trading quotes. |
+| FRED / ALFRED | US and international macroeconomic series, release histories and vintages where available | API key is free; series-level terms and third-party rights differ | Convenient research access and point-in-time vintage support. Review each series' rights, storage and machine-learning conditions before commercial use. Prefer the original publisher where licensing is unclear. |
+| Eurostat | HICP, labour, national accounts and other European statistics | Public statistical access | Euro-area macro variables. Preserve release dates, revisions and first-release vintages to prevent lookahead. |
+| CFTC | Commitments of Traders positioning reports and futures market statistics | Public reports and downloadable data | Free positioning context. Weekly and delayed; never treat it as an intraday flow signal. |
+| CME Group | Euro FX futures and options quotes, volume, open interest and historical products | Delayed public quotes are available; real-time, historical tick and depth products may require fees and exchange agreements | Futures price-discovery and options research. Delayed quotes are insufficient to prove fast live lead-lag. |
+| Federal Reserve / FRED source series | US policy, rates and macroeconomic context | Public releases and datasets, with source-specific terms | Use official releases and preserve publication timestamps and revisions. |
+
+Useful official or provider links:
+- Headway: https://headway-online.com/ (broker portal; confirm current MT5 symbol specifications)
+- MetaTrader 5 Python integration: https://www.mql5.com/en/docs/python_metatrader5
+- Twelve Data: https://twelvedata.com/ and https://twelvedata.com/docs
+- Dukascopy historical data tooling: https://www.dukascopy-node.app/ (third-party downloader; review Dukascopy data terms)
+- Dukascopy: https://www.dukascopy.com/
+- OANDA pricing API: https://developer.oanda.com/rest-live-v20/pricing-ep/
+- Alpha Vantage: https://www.alphavantage.co/documentation/
+- Yahoo Finance terms: https://legal.yahoo.com/us/en/yahoo/terms/otos/index.html
+- ECB Data Portal: https://data.ecb.europa.eu/
+- Bundesbank time-series database: https://www.bundesbank.de/en/statistics/time-series-databases
+- US Treasury interest-rate data: https://home.treasury.gov/resource-center/data-chart-center/interest-rates
+- FRED API: https://fred.stlouisfed.org/docs/api/fred/
+- ALFRED: https://alfred.stlouisfed.org/
+- Eurostat database: https://ec.europa.eu/eurostat/data/database
+- CFTC Commitments of Traders: https://www.cftc.gov/MarketReports/CommitmentsofTraders/index.htm
 - CME market data: https://www.cmegroup.com/market-data.html
 
-### Later institutional sources
+### 17.3 Recommended acquisition tiers
 
-Investigate only if a specific hypothesis requires them:
-- CME historical tick and market-depth data.
-- EBS interdealer spot data.
-- Bloomberg or LSEG FX options and market data.
-- CLS settlement/flow information.
-- Institutional execution and liquidity data.
+**Tier 1 — Build now, free-first**
+- Headway MT5 for broker-specific observations and execution records.
+- Twelve Data within the actual free-plan limits.
+- Dukascopy historical data for backtesting, subject to source terms.
+- ECB, Bundesbank, US Treasury and Eurostat for official macro/rate context.
+- CFTC for weekly positioning.
+- FRED/ALFRED only after checking series-level terms and point-in-time suitability.
 
-Do not purchase expensive feeds merely for their prestige.
+**Tier 2 — Test as supplementary feeds**
+- OANDA pricing API, if account and regional access permit.
+- Yahoo Finance as a limited cross-check, not a production truth source.
+- Alpha Vantage where the required endpoint is genuinely available on the free tier.
+- CME delayed public data for exploratory futures work.
 
-### Canonical quote record
+**Tier 3 — Pay only when a measured gap justifies it**
+- CME historical tick, depth and real-time market data.
+- Specialist institutional spot FX feeds such as EBS.
+- LSEG or Bloomberg FX data and options surfaces.
+- Specialist historical FX options volatility, risk-reversal and butterfly data.
+- Licensed consensus-surprise datasets and institutional execution/flow data.
+
+Do not buy Tier 3 data until a written experiment specifies the missing variable, required sampling frequency, historical depth, expected research benefit and a cheaper-source comparison.
+
+### 17.4 What each source can and cannot establish
+
+- **Headway quotes and fills** establish what our broker showed and what our account actually experienced. They do not represent the entire OTC FX market.
+- **Dukascopy, Twelve Data and OANDA quotes** are separate observations of fragmented OTC markets. Differences may reflect liquidity sources, aggregation, timestamps, spreads or instrument conventions; they are not automatically arbitrage.
+- **Yahoo Finance** may be useful for broad historical comparison, but source lineage, refresh behaviour and redistribution rights must not be assumed.
+- **ECB reference rates** are official reference observations, not executable prices.
+- **Treasury and Bundesbank yields** provide daily or published-time rate context, not tick-level signals.
+- **CFTC positioning** is periodic and delayed.
+- **CME delayed quotes** are not a substitute for synchronised real-time futures data when testing fast lead-lag effects.
+- **Options-implied distributions** represent market prices and risk premia, not objective probabilities of future outcomes.
+
+### 17.5 Free-tier capacity and collection design
+
+A free API tier can be sufficient for development without being sufficient for continuous multi-instrument monitoring.
+
+For example, polling seven instruments every minute requires 7 × 1,440 = 10,080 instrument requests per day, before retries, metadata calls or other endpoints. A provider whose free daily quota is below that cannot support this collection design through REST polling alone.
+
+Therefore:
+- Read current plan limits at runtime or record them in versioned provider configuration.
+- Prefer a permitted streaming connection where it is genuinely included and stable.
+- Use scheduled snapshots or lower-frequency collection for research that does not require every minute.
+- Use MT5 ticks for broker-specific live collection when the terminal and broker permit it.
+- Backfill history separately from live collection.
+- Cache instrument discovery and metadata rather than repeatedly requesting them.
+- Implement provider-specific rate limiting, exponential backoff and retry budgets.
+- Never evade quotas through multiple accounts or other prohibited workarounds.
+- Record missing intervals; do not silently forward-fill prices across gaps for microstructure research.
+
+### 17.6 Provider independence and agreement
+
+Multiple APIs do not necessarily mean multiple independent liquidity sources. Providers may aggregate overlapping banks, venues or institutional feeds.
+
+The provider-agreement engine should record:
+- Price and spread disagreement at matched timestamps.
+- Market timestamp versus local receive timestamp.
+- Quote age and asynchronous-leg risk.
+- Known source lineage and aggregation method, where disclosed.
+- Historical missing-data and correction rates.
+- Instrument-specific coverage and session availability.
+- Whether the observation is executable, indicative, delayed or a reference rate.
+
+Do not count providers as independent votes unless their source independence is established. Use a robust consensus only after quote freshness, spreads and source quality have been assessed.
+
+### 17.7 Data coverage audit before production
+
+For every required instrument/provider combination, the audit must test and persist:
+
+| Audit field | Required evidence |
+|---|---|
+| Symbol discovery | Exact provider symbol and successful response |
+| Access entitlement | Endpoint works under the configured plan/account |
+| Quote type | Bid/ask, midpoint, OHLC, tick, delayed or reference |
+| Live freshness | Market timestamp and receive timestamp |
+| Historical depth | First and last available observation |
+| Sampling resolution | Actual tick/bar interval and missing intervals |
+| Rate limits | Observed quota behaviour and documented limits |
+| Reliability | Error rate, gaps, duplicates, stale quotes and outliers |
+| Source rights | Storage, derived-data, display and redistribution permissions |
+
+Use explicit states such as `available`, `delayed`, `historical_only`, `premium_required`, `unsupported`, `temporarily_unavailable` and `unverified`. An instrument must remain `unverified` until the endpoint has been tested; do not infer availability from a provider's marketing page.
+
+### 17.8 Canonical observation and provenance record
 
 Every market observation should retain at least:
 
 ~~~text
 instrument
-source
+provider
+provider_symbol
+quote_type
 bid
 ask
 mid
-timestamp_utc
+market_timestamp_utc
 received_timestamp_utc
 quote_age_ms
 spread
-data_quality
+session
+is_delayed
+is_executable
+historical_batch_id
+raw_record_id
+quality_status
+quality_flags
+licence_or_terms_reference
 ~~~
 
-Store source identifiers and raw observations. Never overwrite raw data with cleaned data.
+For macroeconomic observations, also retain:
+- Series identifier and original publisher.
+- Observation period.
+- Release/publication timestamp.
+- Retrieval timestamp.
+- First-release value and later revised value, where available.
+- Consensus value and source, if collected.
+- Units, frequency, seasonal adjustment and transformation.
+- Vintage identifier or snapshot hash.
+
+Store raw observations separately from normalised and derived datasets. Never overwrite raw data with cleaned data.
+
+### 17.9 Data rights and commercial use
+
+API access does not automatically grant permission to store indefinitely, redistribute raw observations, display exchange data to customers or train commercial models on every dataset.
+
+Before commercial release, review the terms for each provider and, where relevant, the underlying exchange or data owner. Record whether each source permits:
+- Personal research and internal model development.
+- Persistent historical storage.
+- Derived analytics and model training.
+- Customer-facing display of derived values.
+- Redistribution of raw or transformed data.
+- Use in a paid API, terminal, report or white-label product.
+
+Treat unclear rights as a blocker for public/commercial use until resolved. A provider's free price does not mean its data is unrestricted.
+
 
 ---
 
